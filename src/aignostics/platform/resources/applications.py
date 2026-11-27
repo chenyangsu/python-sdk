@@ -566,6 +566,8 @@ class Documents:
             raise ServiceException(status=HTTPStatus.SERVICE_UNAVAILABLE.value, reason="Request timed out") from e
         except requests.ConnectionError as e:
             raise ServiceException(status=HTTPStatus.SERVICE_UNAVAILABLE.value, reason="Connection failed") from e
+        except requests.HTTPError:
+            raise
         except requests.RequestException as e:
             raise ServiceException(status=HTTPStatus.SERVICE_UNAVAILABLE.value, reason="Request failed") from e
 

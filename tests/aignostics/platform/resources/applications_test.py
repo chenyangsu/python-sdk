@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
+import requests
 from aignx.codegen.exceptions import NotFoundException
 from aignx.codegen.models.application_read_response import ApplicationReadResponse
 from aignx.codegen.models.version_document_response import VersionDocumentResponse
@@ -342,6 +343,25 @@ def test_documents_download_to_path_404_raises_not_found(documents: Documents, t
 
 
 @pytest.mark.unit
+def test_documents_download_to_path_4xx_raises_http_error_without_retry(documents: Documents, tmp_path: Path) -> None:
+    """Non-404 4xx errors propagate requests.HTTPError immediately without retrying."""
+    response = MagicMock()
+    response.status_code = HTTPStatus.FORBIDDEN
+    response.reason = "Forbidden"
+    response.raise_for_status.side_effect = requests.HTTPError("403 Client Error: Forbidden", response=response)
+    response.__enter__.return_value = response
+    response.__exit__.return_value = False
+
+    with (
+        patch(REQUESTS_GET_PATCH_TARGET, return_value=response) as mock_get,
+        pytest.raises(requests.HTTPError),
+    ):
+        documents.download_to_path(DOCUMENT_OUTPUT_DESCRIPTION_PDF, tmp_path)
+
+    mock_get.assert_called_once()
+
+
+@pytest.mark.unit
 def test_documents_download_to_path_rejects_non_directory(documents: Documents, tmp_path: Path) -> None:
     """download_to_path() raises ValueError when destination is not an existing directory."""
     file_path = tmp_path / "some_file.pdf"
@@ -390,6 +410,25 @@ def test_documents_read_content_404_raises_not_found(documents: Documents) -> No
         pytest.raises(NotFoundException),
     ):
         documents.read_content(DOCUMENT_MISSING_PDF)
+
+
+@pytest.mark.unit
+def test_documents_read_content_4xx_raises_http_error_without_retry(documents: Documents) -> None:
+    """Non-404 4xx errors on /content propagate requests.HTTPError without retrying."""
+    response = MagicMock()
+    response.status_code = HTTPStatus.FORBIDDEN
+    response.reason = "Forbidden"
+    response.raise_for_status.side_effect = requests.HTTPError("403 Client Error: Forbidden", response=response)
+    response.__enter__.return_value = response
+    response.__exit__.return_value = False
+
+    with (
+        patch(REQUESTS_GET_PATCH_TARGET, return_value=response) as mock_get,
+        pytest.raises(requests.HTTPError),
+    ):
+        documents.read_content(DOCUMENT_OUTPUT_DESCRIPTION_PDF)
+
+    mock_get.assert_called_once()
 
 
 @pytest.mark.unit
